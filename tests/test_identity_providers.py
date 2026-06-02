@@ -22,6 +22,10 @@ class TestIdentityProvidersAPI:
             "client_id": client_id, "client_secret": client_secret
         }
         response = identity_providers_api.client.post("api/identity-providers", json=payload)
+        assert response.status_code != 401, (
+            f"Authentication failed (401). Check NETBIRD_API_TOKEN in .env. "
+            f"IdP type={idp_type}"
+        )
         resp_json = parse_response(response)
         
         if response.status_code in [200, 201]:
@@ -52,6 +56,7 @@ class TestIdentityProvidersAPI:
 
     def test_list_identity_providers(self, identity_providers_api: IdentityProvidersAPI):
         response = identity_providers_api.list_identity_providers()
+        assert response.status_code != 401, "Authentication failed (401). Check NETBIRD_API_TOKEN in .env."
         resp_json = parse_response(response)
         if response.status_code == 200:
             assert isinstance(resp_json, list)
@@ -78,6 +83,10 @@ class TestIdentityProvidersAPI:
             "client_id": client_id, "client_secret": client_secret
         }
         response = identity_providers_api.client.put("api/identity-providers/ch8i4ug6lnn4g9hqv7l0", json=payload)
+        assert response.status_code != 401, (
+            f"Authentication failed (401). Check NETBIRD_API_TOKEN in .env. "
+            f"IdP type={idp_type}"
+        )
         resp_json = parse_response(response)
         
         if response.status_code == 200:

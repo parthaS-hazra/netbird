@@ -10,6 +10,41 @@ from api_objects.instance_api import InstanceAPI
 # Setup root logger for pytest output
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Session-level preflight: verify authentication before any test runs.
+# This is an autouse fixture so it runs automatically for every test session.
+# If the token is wrong, the entire suite is aborted immediately with a clear
+# error message instead of silently producing 77 false-positive passes.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="session", autouse=True)
+def verify_authentication(base_client: BaseClient) -> None:
+    """
+    Preflight check: call a known authenticated endpoint and fail the entire
+    session early if the API token is invalid (401) or missing.
+    Endpoint: GET /api/identity-providers — always requires auth.
+    """
+    response = base_client.get("api/identity-providers")
+    if response.status_code == 401:
+        pytest.fail(
+            "\n\n"
+            "╔══════════════════════════════════════════════════════════════╗\n"
+            "║          ⛔  AUTHENTICATION FAILURE — SESSION ABORTED        ║\n"
+            "╠══════════════════════════════════════════════════════════════╣\n"
+            "║  The API returned HTTP 401 Unauthorized.                     ║\n"
+            "║  Your NETBIRD_API_TOKEN is missing or invalid.               ║\n"
+            "║                                                              ║\n"
+            "║  Fix:                                                        ║\n"
+            "║    1. Open your .env file                                    ║\n"
+            "║    2. Set NETBIRD_API_TOKEN to a valid Personal Access Token ║\n"
+            "║    3. Re-run: pytest -v                                      ║\n"
+            "╚══════════════════════════════════════════════════════════════╝"
+        )
+    logger.info(f"✅ Authentication check passed (HTTP {response.status_code})")
+
+
 @pytest.fixture(scope="session")
 def base_client() -> BaseClient:
     """Provides a configured HTTP client for the entire test session."""

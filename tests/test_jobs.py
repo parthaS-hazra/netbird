@@ -29,6 +29,10 @@ class TestJobsAPI:
             }
         }
         response = jobs_api.client.post(f"api/peers/{peer_id}/jobs", json=payload)
+        assert response.status_code != 401, (
+            f"Authentication failed (401). Check NETBIRD_API_TOKEN in .env. "
+            f"Peer={peer_id}, WorkloadType={workload_type}"
+        )
         resp_json = parse_response(response)
         
         if response.status_code in [200, 201]:
@@ -58,6 +62,10 @@ class TestJobsAPI:
     @pytest.mark.parametrize("peer_id", ["valid-peer", "non-existent-peer", "12345"])
     def test_list_jobs(self, jobs_api: JobsAPI, peer_id):
         response = jobs_api.client.get(f"api/peers/{peer_id}/jobs")
+        assert response.status_code != 401, (
+            f"Authentication failed (401). Check NETBIRD_API_TOKEN in .env. "
+            f"Peer={peer_id}"
+        )
         resp_json = parse_response(response)
         
         if response.status_code == 200:
@@ -76,6 +84,10 @@ class TestJobsAPI:
     ])
     def test_get_job(self, jobs_api: JobsAPI, peer_id, job_id):
         response = jobs_api.get_job(peer_id, job_id)
+        assert response.status_code != 401, (
+            f"Authentication failed (401). Check NETBIRD_API_TOKEN in .env. "
+            f"Peer={peer_id}, Job={job_id}"
+        )
         resp_json = parse_response(response)
         
         if response.status_code == 200:

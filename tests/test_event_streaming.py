@@ -19,6 +19,10 @@ class TestEventStreamingAPI:
     def test_create_integration_valid(self, event_streaming_api: EventStreamingAPI, managed_event_integration: dict, platform, enabled, config_data, expected_platform):
         payload = {"platform": platform, "enabled": enabled, "config": config_data}
         response = event_streaming_api.client.post("api/event-streaming", json=payload)
+        assert response.status_code != 401, (
+            f"Authentication failed (401). Check NETBIRD_API_TOKEN in .env. "
+            f"Platform={platform}"
+        )
         resp_json = parse_response(response)
         
         if response.status_code in [200, 201]:
@@ -49,6 +53,7 @@ class TestEventStreamingAPI:
 
     def test_list_integrations(self, event_streaming_api: EventStreamingAPI):
         response = event_streaming_api.list_integrations()
+        assert response.status_code != 401, "Authentication failed (401). Check NETBIRD_API_TOKEN in .env."
         resp_json = parse_response(response)
         if response.status_code == 200:
             assert isinstance(resp_json, list)
@@ -72,6 +77,10 @@ class TestEventStreamingAPI:
     def test_update_integration(self, event_streaming_api: EventStreamingAPI, managed_event_integration: dict, enabled, config_data):
         payload = {"enabled": enabled, "config": config_data}
         response = event_streaming_api.client.put("api/event-streaming/1", json=payload)
+        assert response.status_code != 401, (
+            f"Authentication failed (401). Check NETBIRD_API_TOKEN in .env. "
+            f"Enabled={enabled}"
+        )
         resp_json = parse_response(response)
         
         if response.status_code == 200:

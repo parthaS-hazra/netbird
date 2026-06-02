@@ -13,6 +13,7 @@ class TestInstanceAPI:
     
     def test_get_status(self, instance_api: InstanceAPI):
         response = instance_api.get_status()
+        assert response.status_code != 401, "Authentication failed (401). Check NETBIRD_API_TOKEN in .env."
         resp_json = parse_response(response)
         if response.status_code == 200:
             assert "setup_required" in resp_json
@@ -23,6 +24,7 @@ class TestInstanceAPI:
 
     def test_get_version_info(self, instance_api: InstanceAPI):
         response = instance_api.get_version_info()
+        assert response.status_code != 401, "Authentication failed (401). Check NETBIRD_API_TOKEN in .env."
         resp_json = parse_response(response)
         if response.status_code == 200:
             assert "management_current_version" in resp_json
@@ -46,6 +48,10 @@ class TestInstanceAPI:
             payload["pat_expire_in"] = pat_expire_in
             
         response = instance_api.client.post("api/setup", json=payload)
+        assert response.status_code != 401, (
+            f"Authentication failed (401). Check NETBIRD_API_TOKEN in .env. "
+            f"Email={email}"
+        )
         resp_json = parse_response(response)
         
         if response.status_code in [200, 201]:
