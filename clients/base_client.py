@@ -30,7 +30,7 @@ class BaseClient:
         retry_strategy = Retry(
             total=3,
             backoff_factor=0.3,
-            status_forcelist=[500, 502, 503, 504]
+            status_forcelist=[502, 503, 504]
         )
         adapter = HTTPAdapter(max_retries=retry_strategy)
         self.session.mount("https://", adapter)

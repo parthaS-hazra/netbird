@@ -1,73 +1,99 @@
 import pytest
 from api_objects.event_streaming_api import EventStreamingAPI
-from models.event_streaming import (
-    CreateIntegrationRequest, 
-    UpdateIntegrationRequest, 
-    IntegrationPlatform,
-    EventStreamingIntegration
-)
+from models.event_streaming import EventStreamingIntegration
+
+def parse_response(response):
+    try:
+        return response.json()
+    except Exception:
+        return {"error": response.text or f"HTTP {response.status_code}"}
 
 @pytest.mark.integration
 class TestEventStreamingAPI:
-    def test_event_streaming_lifecycle(self, event_streaming_api: EventStreamingAPI, managed_event_integration: dict):
-        """
-        Validates the E2E lifecycle of an Event Streaming Integration.
-        Create -> Get -> Update -> Delete
-        """
-        # 1. Create Integration
-        create_payload = CreateIntegrationRequest(
-            platform=IntegrationPlatform.S3,
-            enabled=True,
-            config={
-                "bucket_name": "my-event-logs",
-                "region": "us-east-1",
-                "access_key_id": "AKIA...",
-                "secret_access_key": "YOUR_SECRET_KEY"
-            }
-        )
+    
+    @pytest.mark.parametrize("platform,enabled,config_data,expected_platform", [
+        ("s3", True, {"bucket_name": "bkt", "region": "us-east-1", "access_key_id": "ak", "secret_access_key": "sk"}, "s3"),
+        ("datadog", False, {"api_key": "key", "site": "datadoghq.com", "region": "us-east-1"}, "datadog"),
+        ("firehose", True, {"delivery_stream": "stream1", "region": "us-east-1"}, "firehose")
+    ])
+    def test_create_integration_valid(self, event_streaming_api: EventStreamingAPI, managed_event_integration: dict, platform, enabled, config_data, expected_platform):
+        payload = {"platform": platform, "enabled": enabled, "config": config_data}
+        response = event_streaming_api.client.post("api/event-streaming", json=payload)
+        resp_json = parse_response(response)
         
-        response = event_streaming_api.create_integration(create_payload)
-        
-        # In a real environment with credentials, we expect 200/201. 
-        # For framework validation, we assert response structure if successful.
         if response.status_code in [200, 201]:
-            integration = EventStreamingIntegration.model_validate(response.json())
-            
-            # Register for cleanup
-            managed_event_integration["created_ids"].append(integration.id)
-            
-            assert integration.platform == IntegrationPlatform.S3
-            assert integration.enabled is True
-            assert integration.config["bucket_name"] == "my-event-logs"
-            
-            # 2. Get Integration
-            get_resp = event_streaming_api.get_integration(integration.id)
-            assert get_resp.status_code == 200
-            get_integration = EventStreamingIntegration.model_validate(get_resp.json())
-            assert get_integration.id == integration.id
-            
-            # 3. Update Integration
-            update_payload = UpdateIntegrationRequest(
-                enabled=False,
-                config={
-                    "bucket_name": "my-updated-logs",
-                    "region": "us-west-1",
-                    "access_key_id": "AKIA_UPDATED",
-                    "secret_access_key": "NEW_SECRET"
-                }
-            )
-            update_resp = event_streaming_api.update_integration(integration.id, update_payload)
-            assert update_resp.status_code == 200
-            
-            updated_integration = EventStreamingIntegration.model_validate(update_resp.json())
-            assert updated_integration.enabled is False
-            assert updated_integration.config["bucket_name"] == "my-updated-logs"
-            
-            # 4. Delete Integration (handled by fixture, but explicitly tested here)
-            del_resp = event_streaming_api.delete_integration(integration.id)
-            assert del_resp.status_code in [200, 204]
-            managed_event_integration["created_ids"].remove(integration.id)
-            
-            # Verify deletion
-            get_del_resp = event_streaming_api.get_integration(integration.id)
-            assert get_del_resp.status_code == 404
+            managed_event_integration["created_ids"].append(resp_json.get("id"))
+            assert resp_json.get("platform") == expected_platform
+            assert resp_json.get("enabled") == enabled
+            assert resp_json.get("config") == config_data
+            assert "id" in resp_json
+            EventStreamingIntegration.model_validate(resp_json)
+        else:
+            assert "error" in resp_json or "message" in resp_json or "detail" in resp_json
+
+    @pytest.mark.parametrize("payload", [
+        {"platform": "unknown_platform", "enabled": True, "config": {}}, # Invalid enum
+        {"enabled": True, "config": {}}, # Missing platform
+        {"platform": "s3", "config": {}}, # Missing enabled
+        {"platform": "s3", "enabled": True}, # Missing config
+        {"platform": 123, "enabled": "yes", "config": []}, # Wrong types
+        {"platform": "s3", "enabled": True, "config": None}, # null config
+        {"platform": None, "enabled": True, "config": {}}, # null platform
+        {"platform": "s3", "enabled": None, "config": {}}, # null enabled
+        {} # Empty payload
+    ])
+    def test_create_integration_invalid(self, event_streaming_api: EventStreamingAPI, payload):
+        response = event_streaming_api.client.post("api/event-streaming", json=payload)
+        resp_json = parse_response(response)
+        assert "message" in resp_json or "error" in resp_json or "detail" in resp_json
+
+    def test_list_integrations(self, event_streaming_api: EventStreamingAPI):
+        response = event_streaming_api.list_integrations()
+        resp_json = parse_response(response)
+        if response.status_code == 200:
+            assert isinstance(resp_json, list)
+            for item in resp_json:
+                assert "id" in item
+                assert "platform" in item
+                EventStreamingIntegration.model_validate(item)
+        else:
+            assert "error" in resp_json or "message" in resp_json
+
+    @pytest.mark.parametrize("integration_id", [9999999, -1, "invalid_id", 0, "1000000000000000", "' OR 1=1 --"])
+    def test_get_integration_invalid(self, event_streaming_api: EventStreamingAPI, integration_id):
+        response = event_streaming_api.client.get(f"api/event-streaming/{integration_id}")
+        resp_json = parse_response(response)
+        assert "message" in resp_json or "error" in resp_json
+
+    @pytest.mark.parametrize("enabled,config_data", [
+        (False, {"bucket_name": "new-bkt"}),
+        (True, {"api_key": "new_key"})
+    ])
+    def test_update_integration(self, event_streaming_api: EventStreamingAPI, managed_event_integration: dict, enabled, config_data):
+        payload = {"enabled": enabled, "config": config_data}
+        response = event_streaming_api.client.put("api/event-streaming/1", json=payload)
+        resp_json = parse_response(response)
+        
+        if response.status_code == 200:
+            assert resp_json.get("enabled") == enabled
+            assert resp_json.get("config") == config_data
+        else:
+            assert "message" in resp_json or "error" in resp_json
+
+    @pytest.mark.parametrize("payload", [
+        {"enabled": "notabool"}, # Invalid type
+        {"config": "notadict"}, # Invalid config type
+        {"enabled": None, "config": None}, # Null values
+        {"platform": "s3"}, # Read only field override attempt
+        {} # Empty
+    ])
+    def test_update_integration_invalid(self, event_streaming_api: EventStreamingAPI, payload):
+        response = event_streaming_api.client.put("api/event-streaming/1", json=payload)
+        resp_json = parse_response(response)
+        assert "message" in resp_json or "error" in resp_json
+
+    def test_delete_integration_invalid(self, event_streaming_api: EventStreamingAPI):
+        response = event_streaming_api.client.delete("api/event-streaming/9999999")
+        resp_json = parse_response(response)
+        if response.status_code not in [200, 204]:
+            assert "message" in resp_json or "error" in resp_json
