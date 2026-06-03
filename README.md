@@ -113,14 +113,18 @@ pytest -s --log-cli-level=INFO
 
 ---
 
-## 🔄 CI/CD Pipeline
+## 🔄 CI/CD Pipeline & Automation
 
-This repository is designed to be easily integrated into automated pipelines like GitHub Actions, GitLab CI, or Jenkins. 
+This repository includes a production-ready Jenkins Declarative Pipeline to fully automate testing in CI/CD environments.
 
-When deploying in a pipeline:
-1. Ensure Python 3.11+ is provisioned.
-2. Inject the `NETBIRD_API_TOKEN` as a securely masked CI/CD Secret rather than a `.env` file.
-3. Execute `pytest --tb=short` during the continuous integration build step to block regressions.
+We provide two key resources to get started quickly:
+* **[JENKINS_WEB_UI_SETUP.md](file:///Users/user/Desktop/Project/Netbird/netbird_api_framework/JENKINS_WEB_UI_SETUP.md)**: A step-by-step setup guide for configuring a Jenkins Pipeline via the Web UI in 5 minutes.
+* **[JENKINS_DIRECT_PIPELINE_SCRIPT.groovy](file:///Users/user/Desktop/Project/Netbird/netbird_api_framework/JENKINS_DIRECT_PIPELINE_SCRIPT.groovy)**: The complete pipeline script that supports parameterization, virtual environment preparation, linting/formatting checks, and test coverage archiving.
+
+### Jenkins Pipeline Highlights
+* **Parameterization**: Run specific test domains (e.g., only `instance` or `jobs` tests), custom API endpoints, toggle code quality checks, and customize HTTP request timeouts.
+* **Security First**: Automatically masks sensitive tokens in Jenkins logs and deletes temporary `.env` configurations post-build.
+* **Test Reporting & Coverage**: Integrates test outputs with JUnit reporting and automatically archives HTML coverage reports (`htmlcov`).
 
 ---
 

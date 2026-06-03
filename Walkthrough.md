@@ -38,6 +38,10 @@ This framework keeps API interactions separate from test logic so it is easier t
   - Explains what the repo is, how to install it, and how to run tests.
 - `requirements.txt`
   - Lists the Python dependencies needed to run the framework.
+- `JENKINS_DIRECT_PIPELINE_SCRIPT.groovy`
+  - A Declarative Pipeline script configured for automated test runs, parameterization (scope, timeout, coverage, code quality), and cleanup.
+- `JENKINS_WEB_UI_SETUP.md`
+  - A comprehensive setup guide for creating and running the pipeline job in the Jenkins Web UI.
 
 ### `config/`
 - `config/settings.py`
@@ -298,6 +302,27 @@ Suppose you want to add support for a new endpoint.
   - The JSON or HTTP status returned by the API.
 - `retry_strategy`
   - Logic that automatically retries failed HTTP requests for transient errors.
+
+---
+
+## 7. CI/CD Integration (Jenkins Pipeline)
+
+For continuous integration, we provide a complete declarative pipeline that automates setting up the workspace, verifying coding standards, running tests, and reporting outcomes.
+
+### Pipeline Stages Workflow
+
+The pipeline is split into logical stages executed in order:
+1. **Validate Parameters**: Checks that parameters (like `NETBIRD_BASE_URL` and `TIMEOUT`) are correctly formatted.
+2. **Checkout Source**: Clones the NetBird test repository.
+3. **Setup Environment & Install Dependencies**: Initializes a fresh virtual environment (`.venv`) and installs the packages from `requirements.txt` along with testing dependencies (`pytest`, `pytest-cov`, `pytest-timeout`, etc.).
+4. **Code Quality**: Conditionally runs `black`, `isort`, and `flake8` to enforce codebase hygiene.
+5. **Configure API**: Writes transient parameters to `.env` securely.
+6. **Run Tests**: Executes `pytest` targeting the selected `TEST_SCOPE` (e.g. `instance`, `jobs`, or all) with coverage.
+7. **Coverage Report**: Computes testing metrics and builds HTML logs under `htmlcov/`.
+8. **Archive Results**: Saves coverage reports and JUnit XML test files.
+9. **Build Summary & Post-build Cleanup**: Outputs a run summary and deletes the `.env` configuration file to ensure token protection.
+
+See the detailed **[JENKINS_WEB_UI_SETUP.md](file:///Users/user/Desktop/Project/Netbird/netbird_api_framework/JENKINS_WEB_UI_SETUP.md)** file for a quick setup guide.
 
 ---
 
